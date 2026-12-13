@@ -1,0 +1,17 @@
+[package]
+name = "sakupass"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+console_error_panic_hook = "0.1.7"
+getrandom = { version = "0.4.4", features = ["wasm_js"] }
+leptos = { version = "0.8.23", features = ["csr"] }
+leptos_meta = "0.8.7"
+leptos_router = "0.8.17"
+rand = "0.10.5"
+wasm-bindgen-futures = "0.4.80"
+web-sys = { version = "0.3.107", features = ["Clipboard", "Navigator", "Window"] }
+
+[profile.release]
+opt-level = "s"  # サイズ最適化
