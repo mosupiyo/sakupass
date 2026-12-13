@@ -1,4 +1,10 @@
-@import "tailwindcss" source(none);
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, p, fieldset, legend, button, input { margin: 0; padding: 0; border: 0; }
+body { line-height: 1.5; }
+fieldset { min-width: 0; }
+button, input { font: inherit; color: inherit; background: transparent; }
+img, svg { display: block; }
+img { height: auto; }
 
 :root {
   --ink: #203548;
@@ -81,6 +87,14 @@ section { border-radius: 23px; }
   max-width: 22ch;
   line-break: anywhere;
   text-wrap: balance;
+}
+.password.empty {
+  font-weight: 500;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 2;
+  color: #d1e6f6;
+  user-select: none;
 }
 .copy {
   margin: auto;
