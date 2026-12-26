@@ -39,3 +39,9 @@ trunk build --release --locked --public-url /sakupass/
 [公開ワークフロー](.github/workflows/pages.yml) は公開リポジトリの main 更新時に標準の Linux ランナーでテストし、成功後にリリースビルドを作成します。Pages の配信元は GitHub Actions です。公開するのは `dist/` の中身だけです。Actions の公開用成果物は1日保持します。
 
 手動で再公開するときは Actions の「Publish SakuPass」で main を選んで実行します。リポジトリ名を変更する場合は公開URLと `--public-url` も更新してください。
+
+## 関連ドキュメント
+
+- [開発ルール](AGENTS.md) — 生成結果の扱い、作業の進め方、変更範囲別の検証
+- [UI 設計とレビュー](docs/ui-design.md) — 画面構成、寸法、表示と操作の判断基準
+- [操作の確認手順](docs/interactions.md) — 生成条件の切り替え、コピー、小さい画面での回帰確認
