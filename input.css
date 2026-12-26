@@ -73,17 +73,22 @@ section { border-radius: 23px; }
 }
 .result h2 { color: #d1e6f6; font-size: 13px; font-weight: 600; letter-spacing: .12em; }
 .password {
+  --long-size: clamp(16px, 5vw, 21px);
+  --leading: 1.32;
+  /* 結果を消しても操作位置が動かないよう、長文の2行分を確保する。 */
+  min-height: calc(2 * var(--long-size) * var(--leading));
+  align-content: center;
   display: block;
   user-select: all;
   -webkit-user-select: all;
-  font: 600 clamp(19px, 6.6vw, 29px)/1.32 ui-monospace, Menlo, Consolas, monospace;
+  font: 600 clamp(19px, 6.6vw, 29px)/var(--leading) ui-monospace, Menlo, Consolas, monospace;
   letter-spacing: .035em;
   word-break: break-all;
   margin: 10px auto 14px;
   text-shadow: 0 1px 4px #112d44;
 }
 .password.long {
-  font-size: clamp(16px, 5vw, 21px);
+  font-size: var(--long-size);
   max-width: 22ch;
   line-break: anywhere;
   text-wrap: balance;
