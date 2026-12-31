@@ -1,4 +1,6 @@
-use crate::generator::{CharacterOptions, MAX_LENGTH, MIN_LENGTH, Mode, generate_password};
+use crate::generator::{
+    CharacterOptions, GenerateError, MAX_LENGTH, MIN_LENGTH, Mode, generate_password,
+};
 use leptos::prelude::*;
 use std::time::Duration;
 use web_sys::js_sys::Reflect;
@@ -31,6 +33,13 @@ impl Settings {
     }
 }
 
+#[derive(Clone)]
+enum Generation {
+    Pending,
+    Ready(String),
+    Unavailable,
+}
+
 #[component]
 pub fn App() -> impl IntoView {
     let length = RwSignal::new(12usize);
@@ -41,11 +50,15 @@ pub fn App() -> impl IntoView {
         symbols: RwSignal::new(CharacterOptions::ALL.symbols),
         fully_random: RwSignal::new(false),
     };
-    let generate = move || untrack(|| generate_password(length.get(), settings.mode()));
+    let generate = move || match untrack(|| generate_password(length.get(), settings.mode())) {
+        Ok(password) => Generation::Ready(password),
+        Err(GenerateError::InvalidSettings) => Generation::Pending,
+        Err(GenerateError::RandomnessUnavailable) => Generation::Unavailable,
+    };
     let value = RwSignal::new(generate());
     Effect::watch(
         move || (length.get(), settings.mode()),
-        move |_, _, _| value.set(None),
+        move |_, _, _| value.set(Generation::Pending),
         false,
     );
 
@@ -149,8 +162,8 @@ fn GenerationSettings(settings: Settings) -> impl IntoView {
 }
 
 #[component]
-fn PasswordDisplay(value: RwSignal<Option<String>>) -> impl IntoView {
-    let empty = move || value.with(Option::is_none);
+fn PasswordDisplay(value: RwSignal<Generation>) -> impl IntoView {
+    let empty = move || value.with(|v| !matches!(v, Generation::Ready(_)));
     let copy_label = RwSignal::new("コピー");
     // 古いコピー処理やタイマーが新しい結果の表示を書き換えないようにする。
     let revision = RwSignal::new(0u64);
@@ -160,7 +173,7 @@ fn PasswordDisplay(value: RwSignal<Option<String>>) -> impl IntoView {
         copy_label.set("コピー");
     });
     let copy = move |_| {
-        let Some(password) = value.get_untracked() else {
+        let Generation::Ready(password) = value.get_untracked() else {
             return;
         };
         revision.update(|n| *n += 1);
@@ -174,6 +187,7 @@ fn PasswordDisplay(value: RwSignal<Option<String>>) -> impl IntoView {
             copy_label.set("長押しでコピーしてください");
             return;
         }
+        copy_label.set("コピー中");
         let request = navigator.clipboard().write_text(&password);
         leptos::task::spawn_local(async move {
             let result = wasm_bindgen_futures::JsFuture::from(request).await;
@@ -200,8 +214,15 @@ fn PasswordDisplay(value: RwSignal<Option<String>>) -> impl IntoView {
         <section class="result" aria-label="生成結果">
             <h2>"パスワード"</h2>
             <p class="password" class:empty=empty aria-live="off" dir="ltr"
-                class:long=move || { value.with(|s| s.as_ref().is_some_and(|p| p.len() > 14)) }>
-                {move || value.get().unwrap_or_else(|| "生成ボタンを押してください".into())}
+                class:long=move || { value.with(|v| matches!(v, Generation::Ready(p) if p.len() > 14)) }>
+                {move || match value.get() {
+                    Generation::Ready(password) => password,
+                    Generation::Pending => "生成ボタンを押してください".into(),
+                    Generation::Unavailable => String::new(),
+                }}
+                <span role="alert">{move || value.with(|v| if matches!(v, Generation::Unavailable) {
+                    "乱数を取得できませんでした。もう一度生成してください。"
+                } else { "" })}</span>
             </p>
             <button class="copy" disabled=empty on:click=copy aria-live="polite">
                 <svg viewBox="0 0 24 24" aria-hidden="true">

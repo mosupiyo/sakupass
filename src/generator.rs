@@ -1,4 +1,7 @@
-use rand::RngExt;
+use rand::{
+    RngExt, SeedableRng,
+    rngs::{StdRng, SysRng},
+};
 
 pub const MIN_LENGTH: usize = 4;
 pub const MAX_LENGTH: usize = 32;
@@ -54,13 +57,21 @@ impl Mode {
     }
 }
 
-pub fn generate_password(length: usize, mode: Mode) -> Option<String> {
+#[derive(Debug, PartialEq, Eq)]
+pub enum GenerateError {
+    InvalidSettings,
+    RandomnessUnavailable,
+}
+
+pub fn generate_password(length: usize, mode: Mode) -> Result<String, GenerateError> {
     let (pool, required) = mode.character_rules();
     if pool.is_empty() || !(MIN_LENGTH..=MAX_LENGTH).contains(&length) || length < required.len() {
-        return None;
+        return Err(GenerateError::InvalidSettings);
     }
 
-    let mut rng = rand::rng();
+    // 乱数源の障害を呼び出し元で扱えるよう、生成ごとに初期化する。
+    let mut rng =
+        StdRng::try_from_rng(&mut SysRng).map_err(|_| GenerateError::RandomnessUnavailable)?;
     // 条件を満たす文字列の出現確率が偏らないよう、足りない文字種があれば全体を引き直す。
     loop {
         let password: String = (0..length)
@@ -70,7 +81,7 @@ pub fn generate_password(length: usize, mode: Mode) -> Option<String> {
             .iter()
             .all(|group| password.bytes().any(|c| group.contains(&c)))
         {
-            return Some(password);
+            return Ok(password);
         }
     }
 }
@@ -119,12 +130,16 @@ mod tests {
     #[test]
     fn rejects_invalid_settings() {
         assert_eq!(
-            generate_password(12, Mode::Required(CharacterOptions::default())),
-            None
+            generate_password(12, Mode::Required(CharacterOptions::default())).err(),
+            Some(GenerateError::InvalidSettings)
         );
         for mode in [Mode::FullyRandom, Mode::Required(CharacterOptions::ALL)] {
-            assert_eq!(generate_password(MIN_LENGTH - 1, mode), None);
-            assert_eq!(generate_password(MAX_LENGTH + 1, mode), None);
+            for length in [MIN_LENGTH - 1, MAX_LENGTH + 1] {
+                assert_eq!(
+                    generate_password(length, mode).err(),
+                    Some(GenerateError::InvalidSettings)
+                );
+            }
         }
     }
 

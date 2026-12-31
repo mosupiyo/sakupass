@@ -13,6 +13,8 @@ Rust と Leptos で作ったスマートフォン向けのパスワード生成�
 
 条件を変えると表示中の結果が消えます。「パスワードを生成」を押してからコピーしてください。コピーが許可されない場合は、結果を長押しして選択できます。
 
+ブラウザから乱数を取得できない場合は、前の結果を消してコピーを無効にします。「パスワードを生成」で再試行できます。
+
 ## ローカル開発
 
 Rust のビルド環境と rustup を用意し、リポジトリ直下で実行します。CI の Rust は 1.100.1、Trunk は 0.22.2 です。
@@ -33,6 +35,18 @@ cargo test --locked
 cargo clippy --locked --target wasm32-unknown-unknown --all-targets -- -D warnings
 trunk build --release --locked --public-url /sakupass/
 ```
+
+### ブラウザでの自動テスト
+
+Python 3 がある環境では、次の手順でテスト用の静的ファイルだけをローカル配信できます。Windows の PowerShell では `cp` の代わりに `Copy-Item`、必要に応じて `python3` の代わりに `python` を使います。
+
+```sh
+trunk build --release --locked --public-url /sakupass/ --dist target/ui-tests/sakupass
+cp tests/ui.html target/ui-tests/
+python3 -m http.server 8000 --bind 127.0.0.1 --directory target/ui-tests
+```
+
+[テスト画面](http://127.0.0.1:8000/ui.html)を開き、「合格」と表示されることを確認します。[テスト](tests/ui.html)は乱数取得失敗と復旧、設定変更、操作位置、コピーの再試行と古い応答を確認します。クリップボードは模擬APIを使います。確認後は Ctrl+C で配信を停止します。
 
 ## GitHub Pages
 
