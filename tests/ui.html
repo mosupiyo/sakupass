@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>SakuPass UI 回帰テスト</title>
+<output>実行中</output>
+<iframe width="320" height="568" style="visibility:hidden" title="テスト対象"></iframe>
+<script type="module">
+const output = document.querySelector("output");
+const frame = document.querySelector("iframe");
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+let step = "アプリの起動";
+function check(name, passed) {
+  step = name;
+  if (!passed) throw new Error(name);
+}
+
+// 初回生成より先に、テスト対象のウィンドウだけに模擬APIを設定する。
+let failRandom = true;
+let write = () => Promise.resolve();
+window.prepare = win => {
+  const random = win.crypto.getRandomValues.bind(win.crypto);
+  win.crypto.getRandomValues = buffer => {
+    if (failRandom) throw new Error("乱数取得失敗の模擬");
+    return random(buffer);
+  };
+  Object.defineProperty(win.navigator, "clipboard", { value: { writeText: () => write() } });
+};
+
+try {
+  const html = await (await fetch("/sakupass/")).text();
+  frame.srcdoc = html.replace("<head>",
+    '<head><base href="/sakupass/"><script>parent.prepare(window)<\/script>');
+  const find = selector => frame.contentDocument.querySelector(selector);
+  for (let i = 0; i < 200 && !find(".copy"); i++) await wait(50);
+  const copy = find(".copy");
+  const result = find(".password");
+  const label = () => copy.textContent.trim();
+  const click = async element => { element.click(); await wait(0); };
+  const generate = () => click(find(".generate"));
+  const failed = () => copy.disabled && result.textContent.includes("乱数を取得できませんでした");
+  check("初回の乱数取得失敗", failed());
+  failRandom = false;
+  await generate();
+  check("再試行", !copy.disabled && result.textContent.length === 12);
+  failRandom = true;
+  await generate();
+  check("失敗時に前の結果を消去", failed() && result.textContent === find('[role="alert"]').textContent);
+  failRandom = false;
+  const slider = find("#length-slider");
+  slider.value = 32;
+  slider.dispatchEvent(new Event("input"));
+  await wait(0);
+  await generate();
+  check("長文の生成", result.textContent.length === 32);
+  await click(copy);
+  check("コピー成功", label() === "コピーしました");
+  let finish;
+  write = () => new Promise(resolve => { finish = resolve; });
+  await click(copy);
+  check("再コピー待機中", label() === "コピー中");
+  await wait(2100);
+  check("前回のタイマーを無視", label() === "コピー中");
+  const minus = find(".stepper button");
+  const top = minus.getBoundingClientRect().top;
+  await click(minus);
+  check("設定変更で消去", copy.disabled && result.textContent.includes("生成ボタン"));
+  check("操作位置の維持", Math.abs(minus.getBoundingClientRect().top - top) < 1);
+  await generate();
+  finish();
+  await wait(0);
+  check("古い応答を無視", label() === "コピー" && !copy.disabled);
+  write = () => Promise.reject();
+  await click(copy);
+  check("コピー拒否", label() === "長押しでコピーしてください");
+  const modes = frame.contentDocument.querySelectorAll(".modes input");
+  const types = [...frame.contentDocument.querySelectorAll(".types input")];
+  for (const type of types) await click(type);
+  check("全解除", find(".generate").disabled && copy.disabled);
+  await click(modes[1]);
+  check("完全ランダム", !find(".generate").disabled && types.every(t => t.checked && t.matches(":disabled")));
+  await click(modes[0]);
+  check("選択状態の復元", types.every(t => !t.checked) && find(".generate").disabled);
+  output.textContent = "合格";
+} catch {
+  output.textContent = "失敗 / " + step;
+} finally {
+  frame.remove();
+}
+</script>
+</html>
